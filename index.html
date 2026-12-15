@@ -1,0 +1,469 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Meridiano, relojería de bolsillo</title>
+<meta name="description" content="Meridiano: relojes de bolsillo ensamblados a mano, una pieza a la vez.">
+<meta name="theme-color" content="#0C0B08">
+<link rel="preload" href="fonts/cormorant-garamond-400.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/instrument-sans-500-600.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/frames/a/a-001.webp" as="image" type="image/webp">
+
+<style>
+/* ---------- Fuentes autoalojadas (ver fonts/LEEME.md) ---------- */
+@font-face { font-family: "Cormorant Garamond"; font-style: normal; font-weight: 400; font-display: block;
+  src: url("fonts/cormorant-garamond-400.woff2") format("woff2"); }
+@font-face { font-family: "Cormorant Garamond"; font-style: italic; font-weight: 400; font-display: block;
+  src: url("fonts/cormorant-garamond-400-italic.woff2") format("woff2"); }
+@font-face { font-family: "Instrument Sans"; font-style: normal; font-weight: 500 600; font-display: block;
+  src: url("fonts/instrument-sans-500-600.woff2") format("woff2"); }
+
+/* ---------- Tokens (docs/direccion-visual.md) ---------- */
+:root {
+  --bg: #0C0B08;                      /* ya no depende del video (los fotogramas son transparentes): casa con los bordes de la vitrina */
+  --ink: #EFE7D6;
+  --body: rgba(239,231,214,.86);
+  --brass: #C9A24A;
+  --on-brass: #15110B;
+  --line: rgba(239,231,214,.45);
+  --serif: "Cormorant Garamond", "Cormorant", Georgia, serif;
+  --sans: "Instrument Sans", system-ui, sans-serif;
+  /* u: unidad del marco de 1440 x 810, la que cabe en la ventana */
+  --u: min(calc(100vw / 1440), calc(100vh / 810));
+}
+@supports (height: 100svh) { :root { --u: min(calc(100vw / 1440), calc(100svh / 810)); } }
+@media (max-width: 820px) { :root { --u: 1px; } }
+
+* { box-sizing: border-box; }
+html { background: var(--bg); scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--serif); font-weight: 400;
+  -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
+a { color: inherit; }
+:focus-visible { outline: calc(2*var(--u)) solid var(--ink); outline-offset: calc(3*var(--u)); }
+
+/* ---------- Estructura: #story alto, #stage fijo (sticky) ---------- */
+#story { position: relative; height: 800vh; height: 800svh; }
+#stage { position: sticky; top: 0; height: 100vh; height: 100svh; overflow: hidden; background: var(--bg); isolation: isolate; }
+.anchor { position: absolute; left: 0; width: 1px; height: 1px; pointer-events: none; }
+
+/* Marco de 1440 x 810 centrado (en móvil ocupa toda la pantalla) */
+.box { position: absolute; left: 50%; top: 50%; width: calc(1440*var(--u)); height: calc(810*var(--u));
+  margin-left: calc(-720*var(--u)); margin-top: calc(-405*var(--u)); }
+@media (max-width: 820px) { .box { left: 0; top: 0; width: 100%; height: 100%; margin: 0; } }
+
+/* Capa 1: vitrina. Capa 2: canvas. Capa 3: textos. */
+#vit { position: absolute; z-index: 1; opacity: 0; pointer-events: none; user-select: none;
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 5%, #000 95%, transparent), linear-gradient(to bottom, transparent, #000 5%, #000 92%, transparent);
+  -webkit-mask-composite: source-in; mask-image: linear-gradient(to right, transparent, #000 5%, #000 95%, transparent), linear-gradient(to bottom, transparent, #000 5%, #000 92%, transparent);
+  mask-composite: intersect; }
+@media (min-width: 821px) { #vit { left: 50%; top: 50%; width: calc(1440*var(--u)); height: calc(810*var(--u)); margin-left: calc(-720*var(--u)); margin-top: calc(-405*var(--u)); } }
+@media (max-width: 820px) { #vit { left: 50%; width: 140vw; width: min(140vw, 80svh); height: auto; transform: translateX(-50%); top: 41vh; top: 41svh; } }
+
+/* Los fotogramas llevan canal alfa (fondo recortado por luminosidad): del reloj solo queda el reloj, sin rectángulo ni luz de fondo */
+#cv { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 2; display: block; }
+
+.ui { position: absolute; z-index: 3; pointer-events: none; }
+.ui a, .ui button { pointer-events: auto; }
+.hid { visibility: hidden; }
+
+/* ---------- Navegación (fija) ---------- */
+.nav { position: fixed; z-index: 10; top: 0; left: 50%; width: calc(1440*var(--u)); margin-left: calc(-720*var(--u));
+  height: calc(76*var(--u)); display: flex; align-items: center; justify-content: space-between;
+  padding: 0 calc(96*var(--u)); font-family: var(--sans); font-weight: 500; font-size: calc(12*var(--u));
+  letter-spacing: .2em; text-transform: uppercase; }
+.nav .l { display: flex; align-items: center; gap: calc(44*var(--u)); }
+.nav .logo { text-decoration: none; letter-spacing: .34em; color: var(--ink); }
+.nav ul { display: flex; gap: calc(36*var(--u)); list-style: none; margin: 0; padding: 0; }
+.nav ul a { text-decoration: none; color: var(--ink); padding: calc(8*var(--u)) 0; }
+.nav ul a:hover { color: var(--brass); }
+
+.btn { display: inline-block; font-family: var(--sans); font-weight: 600; font-size: calc(12.5*var(--u)); letter-spacing: .16em;
+  text-transform: uppercase; text-decoration: none; background: var(--brass); color: var(--on-brass);
+  padding: calc(18*var(--u)) calc(32*var(--u)); border-radius: calc(2*var(--u)); border: 0; cursor: pointer;
+  transition: background-color .15s ease; }
+.btn:hover { background: #DDB85A; }
+.nav .btn { padding: calc(11*var(--u)) calc(22*var(--u)); font-size: calc(11.5*var(--u)); }
+
+/* ---------- Sección 1 ---------- */
+.s1 { left: calc(96*var(--u)); top: calc(168*var(--u)); width: calc(780*var(--u)); }
+.s1 h1 { margin: 0; font-weight: 400; font-size: calc(112*var(--u)); line-height: .96; letter-spacing: -.015em; }
+.s1 p { margin: calc(40*var(--u)) 0 calc(34*var(--u)); width: calc(470*var(--u)); font-size: calc(26*var(--u)); line-height: 1.45; color: var(--body); }
+
+/* ---------- Sección 2 ---------- */
+.s2 { left: calc(96*var(--u)); bottom: calc(54*var(--u)); }
+.s2 h2, .s3 h2 { margin: 0; font-weight: 400; font-size: calc(80*var(--u)); line-height: 1; letter-spacing: -.01em; }
+#lab { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 3; pointer-events: none; overflow: visible; }
+#lab text { font-family: var(--sans); font-weight: 500; letter-spacing: .18em; fill: var(--ink); }
+#lab line { stroke: var(--line); fill: none; }
+#lab line.halo { stroke: rgba(14,13,9,.55); }
+#lab circle { fill: var(--ink); stroke: rgba(14,13,9,.75); }
+
+/* ---------- Sección 3 ---------- */
+.s3 { left: calc(96*var(--u)); top: calc(66*var(--u)); }
+.s3 h2 { line-height: .94; }
+.s3 .it { margin: calc(8*var(--u)) 0 calc(26*var(--u)); font-style: italic; font-size: calc(40*var(--u)); line-height: 1.1; }
+.nm { position: absolute; z-index: 3; transform: translate(-50%, -100%); white-space: nowrap; font-family: var(--sans);
+  font-weight: 500; font-size: calc(14*var(--u)); letter-spacing: .14em; text-transform: uppercase; pointer-events: none; }
+.namelist { display: none; }
+.contact { right: calc(96*var(--u)); bottom: calc(40*var(--u)); font-family: var(--sans); font-weight: 500; font-size: calc(13*var(--u));
+  letter-spacing: .04em; color: var(--body); }
+.contact a { text-decoration: none; border-bottom: 1px solid var(--line); padding-bottom: 2px; }
+.contact a:hover { color: var(--brass); border-color: var(--brass); }
+
+/* ---------- Entrada de portada: la única animación por tiempo ---------- */
+@keyframes in { from { opacity: 0; transform: translateY(calc(14*var(--u))); } to { opacity: 1; transform: none; } }
+@keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+.nav { animation: fade .8s ease .6s both; }
+.s1 h1 { animation: in .9s cubic-bezier(.22,.61,.36,1) .4s both; }
+.s1 p, .s1 .btn { animation: in .9s cubic-bezier(.22,.61,.36,1) .9s both; }
+
+/* ---------- Móvil (≤ 820 px): diseño aparte, 1 u = 1 px ---------- */
+@media (max-width: 820px) {
+  .nav { left: 0; width: 100%; margin: 0; height: 64px; padding: 0 20px; font-size: 11px; }
+  .nav ul { display: none; }
+  .nav .logo { letter-spacing: .3em; }
+  .nav .btn { padding: 10px 16px; font-size: 11px; }
+  .btn { font-size: 12px; padding: 16px 26px; border-radius: 2px; }
+  .s1 { left: 24px; top: 96px; width: calc(100% - 48px); }
+  .s1 h1 { font-size: 52px; line-height: .98; }
+  .s1 p { margin: 20px 0 22px; width: min(100%, 34ch); font-size: 20px; }
+  .s2 { left: 24px; bottom: 44px; }
+  .s2 h2, .s3 h2 { font-size: 40px; line-height: 1.02; }
+  .s3 { left: 24px; top: 88px; }
+  .s3 .it { font-size: 28px; margin: 6px 0 20px; }
+  .nm { display: none; }
+  .namelist { display: grid; grid-template-columns: repeat(3, auto); justify-content: space-between; gap: 14px 12px;
+    left: 24px; right: 24px; top: 70vh; font-family: var(--sans); font-weight: 500; font-size: 12px; letter-spacing: .14em; text-transform: uppercase; }
+  .contact { left: 24px; right: 24px; bottom: 36px; font-size: 13px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .nav, .s1 h1, .s1 p, .s1 .btn { animation: none; }
+  .btn { transition: none; }
+}
+</style>
+</head>
+
+<body>
+<header class="nav" id="nav">
+  <div class="l">
+    <a class="logo" href="#top" aria-label="Meridiano, inicio">Meridiano</a>
+    <ul>
+      <li><a href="#coleccion">Colección</a></li>
+      <li><a href="#taller">Taller</a></li>
+      <li><a href="#contacto">Contacto</a></li>
+    </ul>
+  </div>
+  <a class="btn" href="#contacto">Reservar</a>
+</header>
+
+<main id="story">
+  <span class="anchor" id="top" style="top:0"></span>
+  <span class="anchor" id="taller" style="top:40.25%"></span>
+  <span class="anchor" id="coleccion" style="top:80.5%"></span>
+  <span class="anchor" id="contacto" style="top:87.5%"></span>
+
+  <div id="stage">
+    <img id="vit" src="assets/stills/vitrina.webp" alt="" decoding="async">
+    <canvas id="cv" role="img" aria-label="Reloj de bolsillo de plata y latón que se arma, se despieza en sus piezas, vuelve a cerrarse y aterriza en la vitrina de la colección Meridiano"></canvas>
+
+    <div class="box ui" id="ui" style="z-index:3">
+      <section class="ui s1" id="s1" aria-labelledby="t1">
+        <h1 id="t1">El tiempo,<br>pieza a pieza.</h1>
+        <p>Cada Meridiano se ensambla a mano, una pieza a la vez, para marcar bien cada hora.</p>
+        <a class="btn" href="#taller">Ver la pieza</a>
+      </section>
+
+      <section class="ui s2 hid" id="s2" aria-labelledby="t2">
+        <h2 id="t2">Por dentro,<br>todo late.</h2>
+      </section>
+
+      <section class="ui s3 hid" id="s3" aria-labelledby="t3">
+        <h2 id="t3">Una pieza<br>para cada hora.</h2>
+        <p class="it">La colección.</p>
+        <a class="btn" href="#coleccion">Ver colección</a>
+      </section>
+    </div>
+
+    <svg id="lab" aria-hidden="true"></svg>
+
+    <div id="names" aria-label="Piezas de la colección">
+      <span class="nm hid" data-n="ocaso" data-x=".273" data-y=".300">Ocaso</span>
+      <span class="nm hid" data-n="cenit" data-x=".500" data-y=".158">Cénit</span>
+      <span class="nm hid" data-n="alba" data-x=".723" data-y=".237">Alba</span>
+      <span class="nm hid" data-n="eclipse" data-x=".234" data-y=".505">Eclipse</span>
+      <span class="nm hid" data-n="estio" data-x=".500" data-y=".503">Estío</span>
+      <span class="nm hid" data-n="noche" data-x=".763" data-y=".505">Noche</span>
+    </div>
+    <div class="ui namelist hid" id="namelist" aria-hidden="true">
+      <span>Alba</span><span>Cénit</span><span>Ocaso</span><span>Estío</span><span>Noche</span><span>Eclipse</span>
+    </div>
+
+    <p class="ui contact hid" id="contact">Reservas y encargos: <a href="mailto:reservas@meridiano.example">reservas@meridiano.example</a></p>
+  </div>
+</main>
+
+<noscript>
+  <style>#story{height:auto} #stage{position:static;height:auto;min-height:100vh;padding:120px 24px} #vit{position:static;opacity:1;width:100%;margin:0} #cv{display:none} .ui{position:static} .hid{visibility:visible} .nm,.namelist,#lab{display:none}</style>
+</noscript>
+
+<script>
+(() => {
+'use strict';
+
+/* =====================================================================
+   UNA SOLA VARIABLE MANDA: s, el progreso del scroll de 0 a 1.
+   Fotograma, textos, posición y tamaño del reloj salen todos de s.
+   ===================================================================== */
+
+const $ = id => document.getElementById(id);
+const story = $('story'), stage = $('stage'), cv = $('cv'), ctx = cv.getContext('2d');
+const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/* ---- Fotogramas: recortes de 960x1080 (webp con alfa) tomados en x = 560 de los clips de 1920x1080 ---- */
+const FR = { x0: 560, w: 960, h: 1080, cx: 960, cy: 540 };       // cx, cy: centro del clip, referencia de la transformación
+const N = { a: 120, b: 192, c: 192 };
+const frames = { a: [], b: [], c: [] };
+(function load() {
+  for (const k of ['a', 'b', 'c']) for (let i = 1; i <= N[k]; i++) {
+    const im = new Image(); im.decoding = 'async';
+    im.onload = () => { im._ok = true; kick(); };
+    im.src = `assets/frames/${k}/${k}-${String(i).padStart(3, '0')}.webp`;
+    frames[k][i] = im;
+  }
+})();
+function best(k, i) {                                            // el fotograma pedido o el cargado más cercano
+  i = Math.min(N[k], Math.max(1, i));
+  if (frames[k][i]._ok) return frames[k][i];
+  for (let d = 1; d <= 40; d++) {
+    const lo = frames[k][i - d], hi = frames[k][i + d];
+    if (lo && lo._ok) return lo;
+    if (hi && hi._ok) return hi;
+  }
+  return null;
+}
+
+/* ---- Línea de tiempo (rellena con las medidas de assets/frames/LEEME.md) ---- */
+const T = {
+  s1out: [.025, .070],          // el texto de la sección 1 se disuelve hacia arriba
+  bEnd: .32,                    // el clip B llega a su último fotograma
+  move1: [.03, .20],            // el reloj pasa de la derecha al centro y de tamaño 1 a tamaño 2 (antes de que la pila se alargue)
+  s2in: [.20, .27],             // entra "Por dentro, todo late."
+  lab: [.340, .365, .390, .415],// inicio de cada línea, de arriba abajo
+  labDur: .030,
+  s2out: [.500, .540],          // sale el texto y las etiquetas mientras arranca C
+  cStart: .50, cEnd: .80,       // el clip C avanza con el scroll
+  xAB: .020, xBC: .020,         // fundido entre clips, en s (≈ 0,5 s de clip)
+  land: [.80, .93],             // el reloj se achica y aterriza
+  vit: [.80, .92],              // aparece la vitrina
+  s3in: [.90, .95],
+  names: [.94, .985],
+  contact: [.975, 1.0],
+};
+
+/* ---- Utilidades ---- */
+const cl = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const ramp = (s, [a, b]) => cl((s - a) / (b - a));
+const inOut = t => t < .5 ? 2*t*t : 1 - Math.pow(-2*t + 2, 2) / 2;
+const outC = t => 1 - Math.pow(1 - t, 3);                          // ≈ cubic-bezier(.22,.61,.36,1)
+const lerp = (a, b, t) => a + (b - a) * t;
+const lerpT = (p, q, t) => ({ cx: lerp(p.cx, q.cx, t), cy: lerp(p.cy, q.cy, t), k: lerp(p.k, q.k, t) });
+
+/* ---- Distribución: se recalcula al cambiar el tamaño ---- */
+let W, H, u, ox, oy, mobile, dpr, range, K0i, K0, K2, K3, labels = [], vr;
+
+// Puntos de anclaje (coordenadas del clip de 1920x1080) del último fotograma de B
+const ANCHORS = [
+  { name: 'Esfera',  x: 880,  y: 420, side: 'L' },
+  { name: 'Escape',  x: 947,  y: 577, side: 'R' },
+  { name: 'Rubí',    x: 868,  y: 605, side: 'L' },
+  { name: 'Resorte', x: 973,  y: 767, side: 'R' },
+];
+
+function layout() {
+  W = stage.clientWidth; H = stage.clientHeight;
+  mobile = W <= 820;
+  u = mobile ? 1 : Math.min(W / 1440, H / 810);
+  ox = mobile ? 0 : (W - 1440 * u) / 2;
+  oy = mobile ? 0 : (H - 810 * u) / 2;
+  dpr = Math.min(window.devicePixelRatio || 1, 2);
+  cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+  range = Math.max(1, story.offsetHeight - H);
+
+  const st = stage.getBoundingClientRect(), r = $('vit').getBoundingClientRect();
+  vr = { x: r.left - st.left, y: r.top - st.top, w: r.width, h: r.height };
+
+  if (!mobile) {
+    K0i = { cx: ox + 1019*u, cy: oy + 432*u, k: .66*u };      // intro: la columna entera cabe en pantalla
+    K0  = { cx: ox + 1019*u, cy: oy + 495*u, k: .90*u };      // reloj armado, a la derecha del texto
+    K2  = { cx: ox + 720*u,  cy: oy + 416*u, k: .74*u };      // despiece centrado
+  } else {
+    const f = Math.min(W / 390, H / 844);
+    const k0 = Math.min(.60 * f, (H - 412) / 685);                  // el reloj armado cabe debajo del bloque de texto (termina en ≈ 374 px)
+    K0i = { cx: .5*W, cy: .60*H, k: .52*f };
+    K0  = { cx: .5*W, cy: 396 + 420 * k0, k: k0 };
+    K2  = { cx: .44*W, cy: .51*H, k: .50*f };                       // algo a la izquierda: la anilla de la caja sobresale a la derecha
+  }
+  // Aterrizaje: caja de la vitrina → pedestal central trasero (arriba de la pieza alta)
+  const caseD = .092 * vr.w, k3 = caseD / 571;
+  const tx = vr.x + .5 * vr.w, ty = vr.y + .426 * vr.h;           // a mitad de la cara superior del pedestal
+  K3 = { cx: tx - (958 - FR.cx) * k3, cy: ty - caseD / 2 - (587 - FR.cy) * k3, k: k3 };
+
+  buildLabels();
+  placeNames();
+}
+
+function buildLabels() {
+  const svg = $('lab'); svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.innerHTML = '';
+  const NS = 'http://www.w3.org/2000/svg';
+  const fs = mobile ? 11 : 13 * u, gap = mobile ? 10 : 14 * u, mL = mobile ? 20 : ox + 96 * u, mR = mobile ? W - 20 : ox + 1344 * u;
+  labels = ANCHORS.map(a => {
+    const ax = K2.cx + (a.x - FR.cx) * K2.k, ay = K2.cy + (a.y - FR.cy) * K2.k;
+    const g = document.createElementNS(NS, 'g');
+    const t = document.createElementNS(NS, 'text');
+    t.textContent = a.name.toUpperCase();
+    t.setAttribute('font-size', fs); t.setAttribute('dominant-baseline', 'middle');
+    t.setAttribute('text-anchor', a.side === 'L' ? 'start' : 'end');
+    t.setAttribute('x', a.side === 'L' ? mL : mR); t.setAttribute('y', ay);
+    const mk = (w, cls) => { const l = document.createElementNS(NS, 'line'); l.setAttribute('pathLength', '1'); l.setAttribute('stroke-width', w); if (cls) l.setAttribute('class', cls); return l; };
+    const lnb = mk(Math.max(2.5, 3.2 * u), 'halo'), ln = mk(Math.max(1, 1.1 * u));   // lnb: contorno oscuro para que la línea se lea sobre el marfil y el latón
+    const dot = document.createElementNS(NS, 'circle');
+    dot.setAttribute('r', Math.max(2.2, 3.2 * u)); dot.setAttribute('cx', ax); dot.setAttribute('cy', ay);
+    dot.setAttribute('stroke-width', Math.max(1.5, 1.8 * u));
+    g.append(lnb, ln, t, dot); svg.append(g);
+    const tw = t.getComputedTextLength ? t.getComputedTextLength() : 70;
+    const x1 = a.side === 'L' ? mL + tw + gap : mR - tw - gap;
+    for (const l of [lnb, ln]) {
+      l.setAttribute('x1', x1); l.setAttribute('y1', ay); l.setAttribute('x2', ax); l.setAttribute('y2', ay);
+      l.style.strokeDasharray = '1'; l.style.strokeDashoffset = '1';
+    }
+    return { g, t, ln, lnb, dot };
+  });
+}
+
+function placeNames() {
+  const nl = $('namelist');                                         // en móvil, la lista de nombres va justo debajo de la vitrina
+  if (mobile) nl.style.top = (vr.y + vr.h + 6) + 'px'; else nl.style.top = '';
+  document.querySelectorAll('.nm').forEach(el => {
+    el.style.left = (vr.x + parseFloat(el.dataset.x) * vr.w) + 'px';
+    el.style.top = (vr.y + parseFloat(el.dataset.y) * vr.h) + 'px';
+  });
+}
+
+/* ---- Intro por tiempo: el clip A (la única animación que no depende del scroll) ---- */
+let introT0 = null, introDone = RM;
+const A_FPS = 24;
+
+/* ---- Estado y dibujo ---- */
+const vis = (el, on) => { el.classList.toggle('hid', !on); };
+let target = 0, cur = 0, lastNow = 0, dirty = true, raf = 0;
+
+function readS() { return cl(window.scrollY / range); }
+function kick() { dirty = true; if (!raf) raf = requestAnimationFrame(tick); }
+
+function frameT(s, now) {
+  if (!introDone && s <= .002) {
+    const t = introT0 == null ? 0 : (now - introT0) / 1000;
+    return lerpT(K0i, K0, inOut(cl((t - 1.0) / 3.0)));
+  }
+  if (s < T.move1[0]) return K0;
+  if (s < T.land[0]) return lerpT(K0, K2, inOut(ramp(s, T.move1)));
+  return lerpT(K2, K3, inOut(ramp(s, T.land)));
+}
+
+function put(img, k, c, a) {
+  if (!img || a <= 0) return;
+  ctx.globalAlpha = a;
+  ctx.drawImage(img, (c.cx + (FR.x0 - FR.cx) * c.k) * dpr, (c.cy + (0 - FR.cy) * c.k) * dpr, FR.w * c.k * dpr, FR.h * c.k * dpr);
+}
+function draw(k, f, c, a = 1) {                                   // mezcla el fotograma de arriba y el de abajo: más suave al moverse despacio
+  f = cl(f, 1, N[k]);
+  const i = Math.floor(f), fr = f - i;
+  put(best(k, i), k, c, a);
+  if (fr > .03 && i < N[k]) put(best(k, i + 1), k, c, a * fr);
+}
+
+function render(s, now) {
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.clearRect(0, 0, cv.width, cv.height);
+  ctx.imageSmoothingQuality = 'high';
+  const c = frameT(s, now);
+
+  if (!introDone && s <= .002) {
+    if (introT0 == null) { if (frames.a[1]._ok) introT0 = now; }
+    const t = introT0 == null ? 0 : (now - introT0) / 1000;
+    const f = 1 + t * A_FPS;
+    if (f >= N.a) { introDone = true; }
+    draw('a', f, c);
+    if (introT0 != null && !introDone) dirty = true;               // seguir animando por tiempo
+  } else {
+    introDone = true;
+    if (s <= T.cStart) {
+      draw('b', 1 + (s / T.bEnd) * (N.b - 1), c);
+      const x = ramp(s, [0, T.xAB]);                                // el último fotograma de A se disuelve sobre B
+      if (x < 1) put(best('a', N.a), 'a', c, 1 - inOut(x));
+    } else {
+      draw('c', 1 + ((s - T.cStart) / (T.cEnd - T.cStart)) * (N.c - 1), c);
+      const x = ramp(s, [T.cStart, T.cStart + T.xBC]);              // el último fotograma de B se disuelve sobre C
+      if (x < 1) put(best('b', N.b), 'b', c, 1 - inOut(x));
+    }
+  }
+  ctx.globalAlpha = 1;
+
+  ui(s);
+}
+
+function ui(s) {
+  // Sección 1: sube 28 u y se desvanece
+  const o1 = ramp(s, T.s1out), e1 = outC(o1), s1 = $('s1');
+  s1.style.opacity = 1 - e1; s1.style.transform = `translateY(${-28 * u * e1}px)`; vis(s1, o1 < 1);
+
+  // Sección 2: título y etiquetas
+  const inn = outC(ramp(s, T.s2in)), out = 1 - inOut(ramp(s, T.s2out));
+  const a2 = inn * out, s2 = $('s2');
+  s2.style.opacity = a2; s2.style.transform = `translateY(${(1 - inn) * 20 * u}px)`; vis(s2, a2 > .01);
+  labels.forEach((L, i) => {
+    const p = ramp(s, [T.lab[i], T.lab[i] + T.labDur]);
+    L.ln.style.strokeDashoffset = 1 - p; L.lnb.style.strokeDashoffset = 1 - p;
+    L.g.style.opacity = out * (p > 0 ? 1 : 0);
+    L.t.style.opacity = cl(p * 3);
+    L.dot.style.opacity = p > .95 ? 1 : 0;
+  });
+
+  // Vitrina y sección 3
+  $('vit').style.opacity = outC(ramp(s, T.vit));
+  const o3 = outC(ramp(s, T.s3in)), s3 = $('s3');
+  s3.style.opacity = o3; s3.style.transform = `translateY(${(1 - o3) * 16 * u}px)`; vis(s3, o3 > .01);
+  const on = outC(ramp(s, T.names));
+  document.querySelectorAll('.nm').forEach(el => { el.style.opacity = on; vis(el, on > .01); });
+  const nl = $('namelist'); nl.style.opacity = on; vis(nl, on > .01);
+  const ct = $('contact'); const oc = ramp(s, T.contact); ct.style.opacity = oc; vis(ct, oc > .01);
+}
+
+function tick(now) {
+  raf = 0;
+  const dt = Math.min(.1, (now - (lastNow || now)) / 1000); lastNow = now;
+  target = readS();
+  if (!introDone && target > .002) introDone = true;               // si la persona baja, la intro termina
+  cur = RM ? target : cur + (target - cur) * (1 - Math.exp(-dt * 7));
+  if (Math.abs(target - cur) < 1e-4) cur = target;
+  render(cur, now);
+  if (cur !== target || dirty || !introDone) { dirty = false; raf = requestAnimationFrame(tick); }
+  else lastNow = 0;
+}
+
+addEventListener('scroll', kick, { passive: true });
+addEventListener('resize', () => { layout(); kick(); });
+frames.a[1].addEventListener('load', kick);
+$('vit').addEventListener('load', () => { layout(); kick(); });  // su altura solo se conoce al cargar
+
+layout();
+(document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve()).then(() => { layout(); kick(); });
+cur = target = readS();
+kick();
+})();
+</script>
+</body>
+</html>
